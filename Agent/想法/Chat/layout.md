@@ -112,6 +112,8 @@
 
 
 #### mainView-lef-user-view
+1. 图像+昵称
+2. 设置：模型设置，页面样式、功能保持与deepseek harness（DSH）一致
 
 ### mainView-right-view
 - 由会话区、文件区构成，分别对应mainView-right-session-view、mainView-right-files-view
