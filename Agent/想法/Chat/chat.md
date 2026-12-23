@@ -5,7 +5,7 @@
 [功能介绍.md](%E5%8A%9F%E8%83%BD%E4%BB%8B%E7%BB%8D.md)
 
 ## 技术选型
-- 按照[technical.md](../technical.md)为准
+- 按照[technical.md](technical.md)为准
 
 ## 页面布局
 [layout.md](layout.md)
