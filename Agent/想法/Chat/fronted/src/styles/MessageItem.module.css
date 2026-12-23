@@ -1,0 +1,152 @@
+.message {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #4d6bfe, #7d5cff);
+  margin-top: 2px;
+}
+
+.user .avatar {
+  background: var(--bg-active);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.author {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tokens {
+  padding: 1px 6px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+}
+
+.userBubble {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.assistantBubble {
+  padding: 2px 0;
+}
+
+.trajectory {
+  margin-top: 2px;
+}
+
+.trajectoryToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.trajectoryToggle:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.steps {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+
+.stepBadge {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  margin-top: 1px;
+}
+
+.analysis {
+  color: #b2843a;
+  border-color: rgba(178, 132, 58, 0.4);
+}
+
+.tool {
+  color: #4d6bfe;
+  border-color: rgba(77, 107, 254, 0.4);
+}
+
+.answer {
+  color: #2f9e64;
+  border-color: rgba(47, 158, 100, 0.4);
+}
+
+.stepContent {
+  min-width: 0;
+  flex: 1;
+}
+
+.stepTitle {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.stepDetail {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  word-break: break-word;
+}
+
+.stepStatus {
+  color: #2f9e64;
+  display: inline-flex;
+  margin-top: 2px;
+}

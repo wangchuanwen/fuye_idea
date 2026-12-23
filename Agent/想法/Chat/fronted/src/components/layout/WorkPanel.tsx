@@ -1,0 +1,225 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../../api/client';
+import type { SessionSummary, Workspace } from '../../api/types';
+import { useApp } from '../../state/AppContext';
+import { Icon } from '../common/Icon';
+import { WorkspaceGroup } from './WorkspaceGroup';
+import { AddWorkspaceDialog } from '../dialogs/AddWorkspaceDialog';
+import { DeleteWorkspaceDialog } from '../dialogs/DeleteWorkspaceDialog';
+import { RenameDialog } from '../dialogs/RenameDialog';
+import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import styles from '../../styles/WorkPanel.module.css';
+
+export function WorkPanel() {
+  const {
+    workspaces,
+    sessions,
+    activeSession,
+    expanded,
+    toggleExpand,
+    openSession,
+    startNewSession,
+    renameWorkspace,
+    removeWorkspace,
+    revealWorkspace,
+    renameSession,
+    removeSession,
+  } = useApp();
+
+  const [searchMode, setSearchMode] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SessionSummary[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const searchRowRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<Workspace | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
+  const [sessionRenameTarget, setSessionRenameTarget] = useState<SessionSummary | null>(null);
+  const [sessionDeleteTarget, setSessionDeleteTarget] = useState<SessionSummary | null>(null);
+
+  useEffect(() => {
+    if (!searchMode) return;
+    inputRef.current?.focus();
+  }, [searchMode]);
+
+  useEffect(() => {
+    if (!searchMode) return;
+    const handle = (event: MouseEvent) => {
+      if (searchRowRef.current && searchRowRef.current.contains(event.target as Node)) return;
+      if (query.trim().length > 0) return;
+      setSearchMode(false);
+      setResults(null);
+    };
+    document.addEventListener('mousedown', handle);
+    return () => document.removeEventListener('mousedown', handle);
+  }, [searchMode, query]);
+
+  useEffect(() => {
+    if (!searchMode) return;
+    const keyword = query.trim();
+    if (!keyword) {
+      setResults(null);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const list = await api.searchSessions(keyword);
+        setResults(list);
+      } catch {
+        setResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [query, searchMode]);
+
+  const closeSearch = () => {
+    setSearchMode(false);
+    setQuery('');
+    setResults(null);
+  };
+
+  return (
+    <div className={styles.wrap} ref={panelRef}>
+      <div className={styles.headerRow}>
+        {searchMode ? (
+          <div className={styles.searchRow} ref={searchRowRef}>
+            <input
+              ref={inputRef}
+              className={styles.searchInput}
+              placeholder="搜索会话名称"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <button className={styles.searchClose} onClick={closeSearch} aria-label="关闭搜索">
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ) : (
+          <>
+            <span className={styles.title}>工作区</span>
+            <div className={styles.headerActions}>
+              <button
+                className={styles.iconButton}
+                title="搜索会话"
+                aria-label="搜索会话"
+                onClick={() => setSearchMode(true)}
+              >
+                <Icon name="search" size={15} />
+              </button>
+              <button
+                className={styles.iconButton}
+                title="添加工作区"
+                aria-label="添加工作区"
+                onClick={() => setAddOpen(true)}
+              >
+                <Icon name="folderPlus" size={16} />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className={styles.content}>
+        {searchMode ? (
+          searching && results === null ? (
+            <div className={styles.hint}>搜索中…</div>
+          ) : results && results.length === 0 ? (
+            <div className={styles.hint}>无匹配会话</div>
+          ) : results ? (
+            <div className={styles.results}>
+              {results.map((item) => (
+                <button
+                  key={item.id}
+                  className={styles.result}
+                  onClick={() => {
+                    void openSession(item.id);
+                    closeSearch();
+                  }}
+                >
+                  <span className={styles.resultTitle}>{item.title}</span>
+                  <span className={styles.resultFolder}>{item.workspaceName}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.hint}>输入会话名称开始搜索</div>
+          )
+        ) : (
+          workspaces
+            .filter((ws) => !ws.isUngrouped || (sessions[ws.id]?.length ?? 0) > 0)
+            .map((workspace) => (
+            <WorkspaceGroup
+              key={workspace.id}
+              workspace={workspace}
+              sessions={sessions[workspace.id] ?? []}
+              expanded={expanded[workspace.id] ?? true}
+              activeSessionId={activeSession?.id ?? null}
+              onToggle={() => toggleExpand(workspace.id)}
+              onOpenSession={(id) => void openSession(id)}
+              onNewSession={() => void startNewSession(workspace.id)}
+              onRenameWorkspace={() => setRenameTarget(workspace)}
+              onReveal={() => void revealWorkspace(workspace.id)}
+              onDeleteWorkspace={() => setDeleteTarget(workspace)}
+              onRenameSession={(session) => setSessionRenameTarget(session)}
+              onDeleteSession={(session) => setSessionDeleteTarget(session)}
+            />
+          ))
+        )}
+      </div>
+
+      <AddWorkspaceDialog open={addOpen} onClose={() => setAddOpen(false)} />
+
+      <RenameDialog
+        open={renameTarget !== null}
+        title="重命名工作区"
+        label="工作区名称"
+        initialValue={renameTarget?.name ?? ''}
+        onClose={() => setRenameTarget(null)}
+        onSubmit={(value) =>
+          renameTarget ? renameWorkspace(renameTarget.id, value) : Promise.resolve(false)
+        }
+      />
+
+      <DeleteWorkspaceDialog
+        open={deleteTarget !== null}
+        workspace={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={(keep) => {
+          if (deleteTarget) void removeWorkspace(deleteTarget.id, keep);
+          setDeleteTarget(null);
+        }}
+      />
+
+      <RenameDialog
+        open={sessionRenameTarget !== null}
+        title="重命名会话"
+        label="会话标题"
+        initialValue={sessionRenameTarget?.title ?? ''}
+        onClose={() => setSessionRenameTarget(null)}
+        onSubmit={(value) =>
+          sessionRenameTarget ? renameSession(sessionRenameTarget.id, value) : Promise.resolve(false)
+        }
+      />
+
+      <ConfirmDialog
+        open={sessionDeleteTarget !== null}
+        title="删除会话"
+        description={`确认删除会话“${sessionDeleteTarget?.title ?? ''}”？删除后无法恢复。`}
+        confirmText="删除会话"
+        danger
+        onClose={() => setSessionDeleteTarget(null)}
+        onConfirm={() => {
+          if (sessionDeleteTarget) void removeSession(sessionDeleteTarget.id);
+          setSessionDeleteTarget(null);
+        }}
+      />
+    </div>
+  );
+}

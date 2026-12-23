@@ -1,0 +1,14 @@
+# 前端
+fronted/node_modules/
+fronted/dist/
+fronted/*.log
+
+# 后端
+backend/.venv/
+backend/data/
+backend/*.log
+__pycache__/
+*.py[cod]
+
+# 临时
+*.local
