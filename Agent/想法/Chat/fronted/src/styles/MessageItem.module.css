@@ -12,8 +12,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
-  background: linear-gradient(135deg, #4d6bfe, #7d5cff);
+  color: var(--on-accent);
+  background: var(--accent-gradient);
   margin-top: 2px;
 }
 
@@ -115,18 +115,18 @@
 }
 
 .analysis {
-  color: #b2843a;
-  border-color: rgba(178, 132, 58, 0.4);
+  color: var(--analysis);
+  border-color: var(--analysis-soft);
 }
 
 .tool {
-  color: #4d6bfe;
-  border-color: rgba(77, 107, 254, 0.4);
+  color: var(--info);
+  border-color: var(--info-soft);
 }
 
 .answer {
-  color: #2f9e64;
-  border-color: rgba(47, 158, 100, 0.4);
+  color: var(--success);
+  border-color: var(--success-soft);
 }
 
 .stepContent {
@@ -146,7 +146,7 @@
 }
 
 .stepStatus {
-  color: #2f9e64;
+  color: var(--success);
   display: inline-flex;
   margin-top: 2px;
 }

@@ -20,7 +20,7 @@ export function SidebarFixed() {
           title={collapsed ? '展开侧栏' : '收起侧栏'}
           aria-label="展开收起按钮"
         >
-          <Icon name={collapsed ? 'expand' : 'collapse'} size={16} />
+          <Icon name={collapsed ? 'expand' : 'collapse'} size={14} />
         </button>
       </div>
 

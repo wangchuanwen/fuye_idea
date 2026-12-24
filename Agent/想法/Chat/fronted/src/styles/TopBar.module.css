@@ -20,13 +20,15 @@
   height: 100%;
 }
 
-.iconButton {
+/* 左侧展开收起按钮与右侧窗口按钮共用同一规格，避免两处尺寸/圆角漂移 */
+.iconButton,
+.windowButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 34px;
+  height: 30px;
+  border-radius: 6px;
   color: var(--text-secondary);
 }
 
@@ -61,8 +63,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, #4d6bfe, #7d5cff);
+  color: var(--on-accent);
+  background: var(--accent-gradient);
 }
 
 .appButtonText {
@@ -110,16 +112,6 @@
   margin-right: 8px;
 }
 
-.windowButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--text-secondary);
-}
-
 .windowButton:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -127,5 +119,5 @@
 
 .closeButton:hover {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-accent);
 }

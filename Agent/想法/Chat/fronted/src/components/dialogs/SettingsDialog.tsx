@@ -36,9 +36,10 @@ export function SettingsDialog({
   const submit = async () => {
     if (!draft || saving) return;
     setSaving(true);
-    await saveSettings(draft);
+    // 保存失败时保留弹窗与当前选择，让用户看到错误提示而不是「弹窗关了但主题没变」
+    const ok = await saveSettings(draft);
     setSaving(false);
-    onClose();
+    if (ok) onClose();
   };
 
   return (

@@ -27,8 +27,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, #4d6bfe, #7d5cff);
+  color: var(--on-accent);
+  background: var(--accent-gradient);
   flex-shrink: 0;
 }
 
@@ -41,14 +41,15 @@
   text-overflow: ellipsis;
 }
 
+/* 与 TopBar 右侧窗口按钮对齐：30×30、6px 圆角、次要文字色 */
 .collapseButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  color: var(--text-tertiary);
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-secondary);
   flex-shrink: 0;
 }
 

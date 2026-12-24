@@ -6,11 +6,15 @@
   --accent-soft: rgba(77, 107, 254, 0.12);
   --danger: #e5484d;
   --radius: 10px;
+  /* 强调色渐变与渐变底上的前景色：明暗主题共用，避免两套值撞色 */
+  --accent-gradient: linear-gradient(135deg, #4d6bfe, #7d5cff);
+  --on-accent: #ffffff;
   --font:
     'Inter', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 :root[data-theme='light'] {
+  color-scheme: light;
   --bg: #ffffff;
   --bg-secondary: #f7f7f8;
   --bg-hover: #f0f0f2;
@@ -23,9 +27,23 @@
   --border-strong: #d8d8de;
   --shadow: 0 12px 40px rgba(17, 17, 17, 0.14);
   --overlay: rgba(17, 17, 17, 0.28);
+  /* 代码块 / 提示气泡：浅色下用浅灰底深色字，深色下反转 */
+  --code-bg: #f4f4f6;
+  --code-text: #1c1c22;
+  /* 语义色：状态、步骤徽标、警告文案，两套主题各一档，模块 CSS 只引用变量 */
+  --success: #2f9e64;
+  --success-soft: rgba(47, 158, 100, 0.14);
+  --warning: #b8720c;
+  --warning-soft: rgba(184, 114, 12, 0.14);
+  --info: #4d6bfe;
+  --info-soft: rgba(77, 107, 254, 0.14);
+  --analysis: #8a6420;
+  --analysis-soft: rgba(138, 100, 32, 0.16);
+  --danger-soft: rgba(229, 72, 77, 0.12);
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --bg: #000000;
   --bg-secondary: #0d0d0f;
   --bg-hover: #1a1a1d;
@@ -38,6 +56,19 @@
   --border-strong: #38383f;
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.62);
   --overlay: rgba(0, 0, 0, 0.62);
+  /* 深色下代码块保持中性深灰，避免与纯黑背景同色导致边界消失 */
+  --code-bg: #1f1f22;
+  --code-text: #e6e6ea;
+  /* 深色语义色整体提亮一档，保证在黑底上可读 */
+  --success: #4ec98a;
+  --success-soft: rgba(78, 201, 138, 0.16);
+  --warning: #f0b45a;
+  --warning-soft: rgba(240, 180, 90, 0.16);
+  --info: #8ba3ff;
+  --info-soft: rgba(139, 163, 255, 0.16);
+  --analysis: #d9b26a;
+  --analysis-soft: rgba(217, 178, 106, 0.16);
+  --danger-soft: rgba(229, 72, 77, 0.18);
 }
 
 * {

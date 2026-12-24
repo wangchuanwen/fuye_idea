@@ -22,8 +22,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #4d6bfe, #7d5cff);
-  color: #fff;
+  background: var(--accent-gradient);
+  color: var(--on-accent);
   flex-shrink: 0;
 }
 

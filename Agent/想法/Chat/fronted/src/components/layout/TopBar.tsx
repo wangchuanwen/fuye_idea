@@ -53,7 +53,7 @@ export function TopBar({ onAbout, onUpdate }: TopBarProps) {
           title={collapsed ? '展开侧栏' : '收起侧栏'}
           aria-label="展开收起按钮"
         >
-          <Icon name={collapsed ? 'expand' : 'collapse'} size={17} />
+          <Icon name={collapsed ? 'expand' : 'collapse'} size={14} />
         </button>
 
         <div className={styles.appMenuWrap} ref={menuRef}>

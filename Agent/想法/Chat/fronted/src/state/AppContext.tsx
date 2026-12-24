@@ -55,7 +55,7 @@ interface AppContextValue {
   revealWorkspace: (id: string) => Promise<void>;
   renameSession: (id: string, title: string) => Promise<boolean>;
   removeSession: (id: string) => Promise<void>;
-  saveSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  saveSettings: (patch: Partial<AppSettings>) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -316,7 +316,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeSession, notify, refreshSessions],
   );
 
-  /** 保存全局设置（主题、模型、温度等）并立即应用主题。 */
   /** 切换当前模型并持久化（不打断输入）。 */
   const setCurrentModel = useCallback(async (model: string) => {
     try {
@@ -327,15 +326,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [notify]);
 
+  /** 保存全部设置并应用主题；返回是否成功，调用方据此决定是否关闭弹窗。 */
   const saveSettings = useCallback(
-    async (patch: Partial<AppSettings>) => {
+    async (patch: Partial<AppSettings>): Promise<boolean> => {
       try {
         const next = await api.updateSettings(patch);
         setSettings(next);
         applyTheme(next.theme);
         notify('设置已保存', 'success');
+        return true;
       } catch (error) {
         notify(error instanceof Error ? error.message : '保存失败', 'error');
+        return false;
       }
     },
     [notify],
