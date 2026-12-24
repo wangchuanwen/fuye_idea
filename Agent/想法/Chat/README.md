@@ -5,12 +5,12 @@
 
 相关文档：
 
-- `chat.md`：产品想法与范围
-- `layout.md`：页面布局说明
-- `technical.md`：技术选型
-- `功能介绍.md`：功能概述
-- `feature.md`：功能清单与平台规划
-- `record.md`：**未完成功能 / 模拟功能清单（请优先阅读）**
+- `proj_md/prd/chat.md`：产品想法与范围
+- `proj_md/prd/layout.md`：页面布局说明
+- `proj_md/prd/technical.md`：技术选型
+- `proj_md/prd/功能介绍.md`：功能概述
+- `proj_md/feature.md`：功能清单与平台规划
+- `proj_md/record.md`： **未完成功能 / 模拟功能清单（请优先阅读）**
 
 ---
 
@@ -203,13 +203,13 @@ npm run build
 
 - 后端：每个模块/函数写中文 docstring；数据库字段、协议映射、密钥处理等关键变量/代码段就近注释。
 - 前端：对外组件、状态操作、接口封装使用 JSDoc/块注释；复杂状态流转（如模型验证、编辑草稿、推理档位）写行内注释。
-- 新增文件请同步补充本 README 的目录说明；未完成/模拟逻辑记录到 `record.md`。
+- 新增文件请同步补充本 README 的目录说明；未完成/模拟逻辑记录到 `proj_md/record.md`。
 
 ---
 
 ## 6. 已知限制
 
-见 `record.md`，重点包括：
+见 `proj_md/record.md`，重点包括：
 
 - 检查更新/下载为演示实现；
 - 模型卡片中的推理强度、输入类型、最大输出尚未写入真实请求；
