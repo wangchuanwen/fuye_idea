@@ -4,6 +4,7 @@ import uuid
 from fastapi import APIRouter
 
 from ..config import APP_NAME, APP_VERSION, LATEST_VERSION, UPDATE_NOTES
+from ..services.native_folder_dialog import available as native_picker_available
 
 router = APIRouter(prefix="/api/app", tags=["app"])
 
@@ -19,8 +20,12 @@ def _compare(version: str) -> bool:
 
 @router.get("/info")
 def app_info() -> dict:
-    """返回应用名称与当前版本。"""
-    return {"name": APP_NAME, "version": APP_VERSION}
+    """返回应用名称、当前版本与宿主能力（原生目录选择器是否可用）。"""
+    return {
+        "name": APP_NAME,
+        "version": APP_VERSION,
+        "supportsNativePicker": native_picker_available(),
+    }
 
 
 @router.get("/update")

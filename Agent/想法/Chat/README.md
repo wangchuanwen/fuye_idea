@@ -41,6 +41,7 @@ Chat/
 │     ├─ vite-env.d.ts          # Vite 类型声明（CSS Modules 等）
 │     ├─ api/
 │     │  ├─ client.ts           # 统一 fetch 封装 + 全部后端接口函数
+│     │  ├─ desktop.ts          # 桌面外壳窗口桥（window.quickDesktop）检测与契约
 │     │  └─ types.ts            # 前后端共享数据结构的 TS 类型
 │     ├─ state/
 │     │  └─ AppContext.tsx      # 全局状态：工作区、会话、设置、视图、toast、操作方法
@@ -53,12 +54,12 @@ Chat/
 │     │  │  ├─ Toast.tsx        # 全局 toast 容器
 │     │  │  └─ Markdown.tsx     # 轻量 Markdown 渲染（标题/列表/代码/粗体）
 │     │  ├─ layout/
-│     │  │  ├─ TopBar.tsx       # 顶栏：展开收起、应用菜单、窗口按钮
+│     │  │  ├─ TopBar.tsx       # 顶栏：展开收起、应用菜单、（仅桌面端）窗口按钮
 │     │  │  ├─ LeftSidebar.tsx  # 左栏容器（固定区/功能区/工作区/用户区）
-│     │  │  ├─ SidebarFixed.tsx # Logo、收起按钮、新会话按钮
+│     │  │  ├─ SidebarFixed.tsx # Logo、新会话按钮
 │     │  │  ├─ SidebarFunction.tsx # 工作台 / 自动化任务 / 更多
-│     │  │  ├─ WorkPanel.tsx    # 工作区列表、搜索、添加、弹框编排
-│     │  │  ├─ WorkspaceGroup.tsx # 单个工作区与其会话、右键菜单
+│     │  │  ├─ WorkPanel.tsx    # 工作区列表、搜索、添加工作区（直接选文件夹）、弹框编排
+│     │  │  ├─ WorkspaceGroup.tsx # 单个工作区与其会话、右键菜单、悬停信息浮层
 │     │  │  └─ UserPanel.tsx    # 用户头像、昵称、设置入口
 │     │  ├─ session/
 │     │  │  ├─ Composer.tsx     # 消息输入框（右下角模型选择器 + 发送，Enter 发送 / Shift+Enter 换行）
@@ -78,9 +79,8 @@ Chat/
 │     │     ├─ AddProviderDialog.tsx  # 添加模型供应商（第三方 / 自定义）
 │     │     ├─ ModelConfigEditor.tsx  # 模型配置编辑（窗口/输出/输入/推理）
 │     │     ├─ ModelSelection.tsx     # 可用模型勾选（搜索、全选、确认）
-│     │     ├─ AddWorkspaceDialog.tsx # 添加工作区
 │     │     ├─ DeleteWorkspaceDialog.tsx # 删除工作区三级确认
-│     │     ├─ RenameDialog.tsx       # 重命名通用弹框
+│     │     ├─ RenameDialog.tsx       # 重命名通用弹框（支持输入时重名校验）
 │     │     └─ ConfirmDialog.tsx      # 通用确认弹框
 │     └─ styles/
 │        ├─ global.css          # 主题变量、重置样式、滚动条
@@ -90,8 +90,7 @@ Chat/
 │  ├─ requirements.txt          # fastapi / uvicorn / httpx
 │  ├─ .venv/                    # Python 虚拟环境（不提交）
 │  ├─ data/                     # 运行时数据（不提交）
-│  │  ├─ app.db                 # SQLite 数据库
-│  │  └─ workspaces/            # 后端托管的工作区目录
+│  │  └─ app.db                 # SQLite 数据库
 │  └─ app/
 │     ├─ main.py                # FastAPI 应用、CORS、路由注册、静态页面托管
 │     ├─ config.py              # 路径、版本号、更新日志等常量
@@ -133,6 +132,18 @@ python -m venv .venv
 
 - 接口地址：`http://127.0.0.1:8000/api/...`
 - 首次启动会自动创建 `data/app.db`、默认工作区、示例文件与内置 DeepSeek 提供商。
+- 工作区目录不再放在项目内，而是托管在用户目录：`<用户目录>/Documents/快捷/workspaces`（无 `Documents` 时回退用户主目录），默认工作区文件夹为 `fast-default-workspace`；旧版本 `backend/data/workspaces` 会在启动时自动迁移。
+- 默认工作区展示名固定「默认工作区」、文件夹固定 `fast-default-workspace`，由系统首次启动创建，不支持重命名与删除。
+- 重命名工作区时输入框下实时红字提示重名，并禁用确定。
+- 用户新建的工作区走「名称 ↔ 文件夹」映射：`POST /api/workspaces` 传 `folder`（文件夹名，创建后不变）与 `name`（展示名，缺省等于 folder，可重命名）；重名文件夹/名称返回 409，前端 toast「已存在名为“xxx”的工作区」。
+- 「添加工作区」打开**应用内目录浏览器**（对齐 DSH 的 browse 交互：面包屑 + 路径直接输入 + 前缀过滤 + 隐藏项开关 + 新建文件夹），后端只列举目录层级，选中后只把**绝对路径**登记为工作区（不复制、不上传、不扫描、不读文件）：后端做 `realpath` 规范化并校验是目录，写一条记录即可。
+- 同一目录重复登记直接复用（不报错、不改标题）；不同目录允许同名标题；新工作区排在默认工作区之后、按登记时间倒序；删除工作区不会删除原目录。
+- 重命名与添加规则不同：添加允许同名（唯一性只看路径），重命名不允许重名（输入框下红字 + 禁用确定，后端 409 兜底）。
+- 已移除旧的原生「选择文件夹」弹框（PowerShell + `FolderBrowserDialog` / tkinter 兜底）：高 DPI 缩放下那种子进程没有 DPI 感知，会被位图拉伸发虚。
+- 主入口固定为应用内目录浏览器；Windows 上页脚另有次要入口「用系统对话框选择」，调用 `POST /api/workspaces/pick-native`：后端在子进程中打开现代 `IFileOpenDialog`，并先声明 per-monitor-v2 DPI 感知（这是清晰度的来源），所以缩放屏上不再发虚。任何失败（501/500/超时）都只提示并留在浏览器面板，主路径不受影响。
+- 网络路径（UNC `\\server\share`）**明确不支持**：原生入口与路径输入框都会直接提示「请先映射为本地驱动器（如 Z:）后再添加」，不发起挂起请求（避免 SMB 超时导致的长时间等待）。映射后的盘符会出现在根列表中，可正常添加。
+- 鼠标悬停工作区行会展示名称、文件夹目录与文件夹创建时间（`GET /api/workspaces` 返回 `folderCreatedAt`）。
+- 可用环境变量 `KUAI_HOME` 覆盖上述应用目录（测试或多实例时使用）。
 
 ### 3.3 启动前端
 
@@ -178,6 +189,9 @@ npm run build
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查 |
 | GET/POST | `/api/workspaces` | 工作区列表 / 创建 |
+| POST | `/api/workspaces/pick-native` | Windows 原生 `IFileOpenDialog` 选择文件夹（DPI 感知；不支持 UNC） |
+| GET | `/api/fs/list?path=` | 列举宿主机一层子目录（应用内目录浏览器；`path` 省略返回盘符/常用入口） |
+| POST | `/api/fs/mkdir` | 在指定目录下新建子目录 |
 | PATCH/DELETE | `/api/workspaces/{id}` | 重命名 / 删除（可选择保留会话） |
 | GET | `/api/workspaces/{id}/sessions` | 工作区下的会话 |
 | POST | `/api/sessions` | 新建会话（同工作区去重） |

@@ -6,9 +6,15 @@ from pydantic import BaseModel, Field
 
 
 class WorkspaceCreate(BaseModel):
-    """创建工作区请求体。"""
+    """登记工作区请求体。
 
-    name: str = Field(min_length=1, max_length=60)
+    - path：宿主机上已存在的绝对路径（关联本地目录，不复制、不读取内容）；
+    - folder/name：不传 path 时用于创建由应用托管的空目录（兼容与测试用）。
+    """
+
+    path: Optional[str] = Field(default=None, max_length=1024)
+    folder: Optional[str] = Field(default=None, max_length=60)
+    name: Optional[str] = Field(default=None, max_length=60)
     use_picker: bool = False
 
 

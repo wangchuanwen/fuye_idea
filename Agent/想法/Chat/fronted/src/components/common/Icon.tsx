@@ -1,8 +1,4 @@
 const paths: Record<string, string> = {
-  // 侧栏展开/收起为严格镜像对：同一个面板轮廓，仅分隔线与箭头方向翻转，
-  // 避免两个状态看起来像两套图标（旧写法方框位置不对称）。
-  collapse: 'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',
-  expand: 'M3 4h18v16H3zM15 4v16M7 9l3 3-3 3',
   plus: 'M12 5v14M5 12h14',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
   folderPlus: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM12 11v6M9 14h6',

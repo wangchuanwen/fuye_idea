@@ -5,6 +5,8 @@ export interface Workspace {
   isDefault: boolean;
   isUngrouped: boolean;
   createdAt: number;
+  /** 工作区文件夹的创建时间（Unix 秒）；目录不可读时为 0 */
+  folderCreatedAt: number;
   sessionCount: number;
 }
 
@@ -66,6 +68,25 @@ export interface FileListResult {
   nodes: FileNode[];
 }
 
+/** 目录浏览器的单个子目录条目。 */
+export interface DirEntry {
+  name: string;
+  /** 绝对路径（已去环） */
+  path: string;
+  /** 隐藏条目：默认不展示，由页脚开关揭开 */
+  hidden: boolean;
+  /** 属性不可读（如系统保护目录），无法进入 */
+  locked: boolean;
+}
+
+/** 一层目录列举结果；`path` 为空字符串表示根层级（盘符 / 常用入口）。 */
+export interface DirListing {
+  path: string;
+  /** 上一级目录；根层级为 null */
+  parent: string | null;
+  entries: DirEntry[];
+}
+
 export interface FileContent {
   path: string;
   content: string;
@@ -85,6 +106,8 @@ export interface AppSettings {
 export interface AppInfo {
   name: string;
   version: string;
+  /** 宿主是否支持原生「选择文件夹」（仅 Windows 且 comtypes 可用时为 true） */
+  supportsNativePicker: boolean;
 }
 
 export interface UpdateInfo {

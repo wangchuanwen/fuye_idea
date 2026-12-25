@@ -8,9 +8,9 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import BASE_DIR
 from .db import init_db
-from .routers import appinfo, files, providers, sessions, settings, workspaces
+from .routers import appinfo, files, fs, providers, sessions, settings, workspaces
 
-app = FastAPI(title="DeepSeek Agent Backend", version="0.1.0")
+app = FastAPI(title="Fast Agent Backend", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +25,7 @@ init_db()
 app.include_router(workspaces.router)
 app.include_router(sessions.router)
 app.include_router(files.router)
+app.include_router(fs.router)
 app.include_router(settings.router)
 app.include_router(appinfo.router)
 app.include_router(providers.router)

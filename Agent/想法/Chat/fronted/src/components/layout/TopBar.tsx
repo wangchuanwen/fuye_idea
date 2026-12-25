@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../common/Icon';
+import { getDesktopBridge } from '../../api/desktop';
 import { useApp } from '../../state/AppContext';
 import styles from '../../styles/TopBar.module.css';
 
@@ -9,10 +10,12 @@ interface TopBarProps {
 }
 
 export function TopBar({ onAbout, onUpdate }: TopBarProps) {
-  const { collapsed, toggleCollapse, notify, settings } = useApp();
+  const { collapsed, toggleCollapse, settings } = useApp();
+  // 只有 PC 外壳（Electron / Tauri）注入 window.quickDesktop 时才展示昵称与窗口按钮
+  const desktop = getDesktopBridge();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [maximized, setMaximized] = useState(false);
+  const [maximized, setMaximized] = useState(() => desktop?.isMaximized?.() ?? false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -25,24 +28,13 @@ export function TopBar({ onAbout, onUpdate }: TopBarProps) {
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuOpen]);
 
-  const handleMinimize = () => notify('已最小化到任务栏（浏览器预览）');
-  const handleMaximize = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        setMaximized(true);
-      } else {
-        await document.exitFullscreen();
-        setMaximized(false);
-      }
-    } catch {
-      notify('当前环境不支持窗口最大化');
-    }
+  // 窗口控制全部交给桌面外壳：Web 预览下按钮不渲染，因此不会再出现「只弹提示不生效」
+  const handleMinimize = () => desktop?.minimize();
+  const handleMaximize = () => {
+    if (!desktop) return;
+    setMaximized(desktop.toggleMaximize());
   };
-  const handleClose = () => {
-    notify('关闭窗口（浏览器预览中仅提示，不退出应用）');
-    window.setTimeout(() => window.close(), 400);
-  };
+  const handleClose = () => desktop?.close();
 
   return (
     <header className={styles.topbar}>
@@ -53,7 +45,8 @@ export function TopBar({ onAbout, onUpdate }: TopBarProps) {
           title={collapsed ? '展开侧栏' : '收起侧栏'}
           aria-label="展开收起按钮"
         >
-          <Icon name={collapsed ? 'expand' : 'collapse'} size={14} />
+          {/* 与 SessionView 文件区开关同一个 panel 图标，保证两处形状一致 */}
+          <Icon name="panel" size={16} />
         </button>
 
         <div className={styles.appMenuWrap} ref={menuRef}>
@@ -99,28 +92,35 @@ export function TopBar({ onAbout, onUpdate }: TopBarProps) {
       </div>
 
       <div className={styles.middle} />
-      <div className={styles.right}>
-        <span className={styles.userName}>{settings?.nickname ?? ''}</span>
-        <button className={styles.windowButton} onClick={handleMinimize} title="最小化" aria-label="最小化">
-          <Icon name="minimize" size={14} />
-        </button>
-        <button
-          className={styles.windowButton}
-          onClick={() => void handleMaximize()}
-          title={maximized ? '还原' : '最大化'}
-          aria-label="最大化"
-        >
-          <Icon name={maximized ? 'restore' : 'maximize'} size={12} />
-        </button>
-        <button
-          className={`${styles.windowButton} ${styles.closeButton}`}
-          onClick={handleClose}
-          title="关闭"
-          aria-label="关闭"
-        >
-          <Icon name="close" size={15} />
-        </button>
-      </div>
+      {desktop && (
+        <div className={styles.right}>
+          <span className={styles.userName}>{settings?.nickname ?? ''}</span>
+          <button
+            className={styles.windowButton}
+            onClick={handleMinimize}
+            title="最小化"
+            aria-label="最小化"
+          >
+            <Icon name="minimize" size={14} />
+          </button>
+          <button
+            className={styles.windowButton}
+            onClick={handleMaximize}
+            title={maximized ? '还原' : '最大化'}
+            aria-label="最大化"
+          >
+            <Icon name={maximized ? 'restore' : 'maximize'} size={12} />
+          </button>
+          <button
+            className={`${styles.windowButton} ${styles.closeButton}`}
+            onClick={handleClose}
+            title="关闭"
+            aria-label="关闭"
+          >
+            <Icon name="close" size={15} />
+          </button>
+        </div>
+      )}
     </header>
   );
 }

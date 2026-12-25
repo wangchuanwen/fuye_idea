@@ -9,7 +9,6 @@
 .brandRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-height: 32px;
 }
 
@@ -39,23 +38,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* 与 TopBar 右侧窗口按钮对齐：30×30、6px 圆角、次要文字色 */
-.collapseButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.collapseButton:hover {
-  background: var(--bg-hover);
-  color: var(--text);
 }
 
 .newSession {

@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionSummary, Workspace } from '../../api/types';
 import { Icon } from '../common/Icon';
 import styles from '../../styles/WorkspaceGroup.module.css';
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** 把文件夹创建时间（Unix 秒）格式化为本地时间文本。 */
+function formatFolderTime(seconds: number): string {
+  if (!seconds) return '未知';
+  const date = new Date(seconds * 1000);
+  const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const hms = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${ymd} ${hms}`;
+}
 
 interface WorkspaceGroupProps {
   workspace: Workspace;
@@ -34,6 +46,8 @@ export function WorkspaceGroup({
 }: WorkspaceGroupProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionMenu, setSessionMenu] = useState<string | null>(null);
+  // 工作区信息浮层的位置（视口坐标），为空表示未 hover
+  const [infoPos, setInfoPos] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -50,14 +64,19 @@ export function WorkspaceGroup({
 
   return (
     <div className={styles.group} ref={rootRef}>
-      <div className={styles.header}>
+      <div
+        className={styles.header}
+        onMouseEnter={(event: ReactMouseEvent<HTMLDivElement>) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          setInfoPos({ left: rect.left + 8, top: rect.bottom + 6 });
+        }}
+        onMouseLeave={() => setInfoPos(null)}
+      >
         <button className={styles.headerMain} onClick={onToggle}>
           <span className={styles.triangle}>
             <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={12} />
           </span>
-          <span className={styles.name} title={workspace.name}>
-            {workspace.name}
-          </span>
+          <span className={styles.name}>{workspace.name}</span>
         </button>
 
         <div className={styles.actions}>
@@ -84,7 +103,8 @@ export function WorkspaceGroup({
             <button
               className={styles.menuItem}
               role="menuitem"
-              disabled={workspace.isUngrouped}
+              /* 默认工作区是系统创建的，名称固定；未分组同样不支持重命名 */
+              disabled={workspace.isUngrouped || workspace.isDefault}
               onClick={() => {
                 setMenuOpen(false);
                 onRenameWorkspace();
@@ -120,6 +140,28 @@ export function WorkspaceGroup({
           </div>
         )}
       </div>
+
+      {/* hover 工作区行时展示名称、文件夹目录与文件夹创建时间；展开菜单时让位给菜单 */}
+      {infoPos && !menuOpen && (
+        <div
+          className={styles.infoCard}
+          style={{ left: infoPos.left, top: infoPos.top }}
+          role="tooltip"
+        >
+          <div className={styles.infoRow}>
+            <span className={styles.infoLabel}>名称</span>
+            <span className={styles.infoValue}>{workspace.name}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <span className={styles.infoLabel}>文件夹</span>
+            <span className={styles.infoValue}>{workspace.path}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <span className={styles.infoLabel}>创建时间</span>
+            <span className={styles.infoValue}>{formatFolderTime(workspace.folderCreatedAt)}</span>
+          </div>
+        </div>
+      )}
 
       {expanded && (
         <div className={styles.sessions}>

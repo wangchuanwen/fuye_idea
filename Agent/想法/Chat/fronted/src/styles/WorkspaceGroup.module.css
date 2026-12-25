@@ -185,3 +185,37 @@
 .dangerItem:hover {
   background: var(--danger-soft);
 }
+
+/* 工作区信息浮层（hover 行时出现）：名称 / 文件夹目录 / 文件夹创建时间 */
+.infoCard {
+  position: fixed;
+  z-index: 60;
+  width: 320px;
+  max-width: 70vw;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.infoRow {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.infoLabel {
+  flex-shrink: 0;
+  width: 56px;
+  color: var(--text-tertiary);
+}
+
+.infoValue {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  word-break: break-all;
+}

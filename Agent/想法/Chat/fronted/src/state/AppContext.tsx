@@ -49,7 +49,9 @@ interface AppContextValue {
   openSession: (sessionId: string) => Promise<void>;
   startNewSession: (workspaceId?: string) => Promise<void>;
   sendMessage: (content: string) => Promise<boolean>;
-  addWorkspace: (name: string) => Promise<boolean>;
+  addWorkspace: (folder: string, name: string) => Promise<boolean>;
+  /** 把应用内目录浏览器选中的绝对路径登记为工作区（只登记路径，不复制、不上传、不扫描）。 */
+  addWorkspaceByPath: (path: string) => Promise<Workspace | null>;
   renameWorkspace: (id: string, name: string) => Promise<boolean>;
   removeWorkspace: (id: string, keepSessions: boolean) => Promise<void>;
   revealWorkspace: (id: string) => Promise<void>;
@@ -217,9 +219,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const addWorkspace = useCallback(
-    async (name: string) => {
+    async (folder: string, name: string) => {
       try {
-        await api.createWorkspace(name);
+        await api.createWorkspace(folder, name);
         await refreshWorkspaces();
         notify(`工作区「${name}」已创建`, 'success');
         return true;
@@ -231,8 +233,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, refreshWorkspaces],
   );
 
-  const renameWorkspace = useCallback(
-    async (id: string, name: string) => {
+  /** 添加工作区：把应用内目录浏览器选中的路径登记为工作区，不复制/不扫描/不上传。 */
+  const addWorkspaceByPath = useCallback(
+    async (pickedPath: string) => {
+      if (!pickedPath) return null;
+      try {
+        // 与 DSH 一致：同一目录重复登记直接复用，不再新建
+        const existed = workspaces.find(
+          (item) => item.path.toLowerCase() === pickedPath.toLowerCase(),
+        );
+        if (existed) {
+          notify(`该文件夹已在工作区列表中：${existed.name}`, 'info');
+          return null;
+        }
+        const created = await api.createWorkspaceByPath(pickedPath);
+        await refreshWorkspaces();
+        notify(`工作区「${created.name}」已添加`, 'success');
+        return created;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : '添加工作区失败', 'error');
+        return null;
+      }
+    },
+    [notify, refreshWorkspaces, workspaces],
+  );
+
+  const renameWorkspace = useCallback(    async (id: string, name: string) => {
       try {
         await api.renameWorkspace(id, name);
         await refreshWorkspaces();
@@ -368,6 +394,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       startNewSession,
       sendMessage,
       addWorkspace,
+      addWorkspaceByPath,
       renameWorkspace,
       removeWorkspace,
       revealWorkspace,
@@ -398,6 +425,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       startNewSession,
       sendMessage,
       addWorkspace,
+      addWorkspaceByPath,
       renameWorkspace,
       removeWorkspace,
       revealWorkspace,

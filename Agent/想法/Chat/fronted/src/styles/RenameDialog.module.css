@@ -22,3 +22,18 @@
 .input:focus {
   border-color: var(--accent);
 }
+
+/* 重名等校验失败时的输入框与红字提示 */
+.inputError {
+  border-color: var(--danger);
+}
+
+.inputError:focus {
+  border-color: var(--danger);
+}
+
+.error {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--danger);
+}

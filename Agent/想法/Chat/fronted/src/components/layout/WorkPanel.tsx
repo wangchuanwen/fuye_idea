@@ -4,8 +4,8 @@ import type { SessionSummary, Workspace } from '../../api/types';
 import { useApp } from '../../state/AppContext';
 import { Icon } from '../common/Icon';
 import { WorkspaceGroup } from './WorkspaceGroup';
-import { AddWorkspaceDialog } from '../dialogs/AddWorkspaceDialog';
 import { DeleteWorkspaceDialog } from '../dialogs/DeleteWorkspaceDialog';
+import { DirectoryPickerDialog } from '../dialogs/DirectoryPickerDialog';
 import { RenameDialog } from '../dialogs/RenameDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import styles from '../../styles/WorkPanel.module.css';
@@ -19,6 +19,7 @@ export function WorkPanel() {
     toggleExpand,
     openSession,
     startNewSession,
+    addWorkspaceByPath,
     renameWorkspace,
     removeWorkspace,
     revealWorkspace,
@@ -34,16 +35,26 @@ export function WorkPanel() {
   const searchRowRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const [addOpen, setAddOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<Workspace | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
   const [sessionRenameTarget, setSessionRenameTarget] = useState<SessionSummary | null>(null);
   const [sessionDeleteTarget, setSessionDeleteTarget] = useState<SessionSummary | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!searchMode) return;
     inputRef.current?.focus();
   }, [searchMode]);
+
+  /** 添加工作区：打开应用内目录浏览器，只登记选中目录的路径（不复制、不上传、不扫描）。 */
+  const handleAddWorkspace = () => setPickerOpen(true);
+
+  /** 目录浏览器确认后：登记路径并在新区块里开一个新会话，右侧文件区直接显示该目录内容。 */
+  const handleDirectoryPicked = async (path: string) => {
+    setPickerOpen(false);
+    const created = await addWorkspaceByPath(path);
+    if (created) await startNewSession(created.id);
+  };
 
   useEffect(() => {
     if (!searchMode) return;
@@ -117,7 +128,7 @@ export function WorkPanel() {
                 className={styles.iconButton}
                 title="添加工作区"
                 aria-label="添加工作区"
-                onClick={() => setAddOpen(true)}
+                onClick={() => void handleAddWorkspace()}
               >
                 <Icon name="folderPlus" size={16} />
               </button>
@@ -174,7 +185,11 @@ export function WorkPanel() {
         )}
       </div>
 
-      <AddWorkspaceDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <DirectoryPickerDialog
+        open={pickerOpen}
+        onCancel={() => setPickerOpen(false)}
+        onConfirm={(path) => void handleDirectoryPicked(path)}
+      />
 
       <RenameDialog
         open={renameTarget !== null}
@@ -182,6 +197,11 @@ export function WorkPanel() {
         label="工作区名称"
         initialValue={renameTarget?.name ?? ''}
         onClose={() => setRenameTarget(null)}
+        validate={(value) =>
+          workspaces.some((item) => item.id !== renameTarget?.id && item.name === value)
+            ? `已存在名为“${value}”的工作区。`
+            : null
+        }
         onSubmit={(value) =>
           renameTarget ? renameWorkspace(renameTarget.id, value) : Promise.resolve(false)
         }
