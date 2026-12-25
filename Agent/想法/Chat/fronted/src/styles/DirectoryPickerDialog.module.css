@@ -6,26 +6,39 @@
   min-height: 0;
 }
 
-.crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  font-size: 12.5px;
-  color: var(--text-tertiary);
-  max-height: 52px;
-  overflow-y: auto;
-}
-
 .crumbItem {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
+  flex: none;
 }
 
-.crumbSeparator {
+.crumbArrow {
+  display: inline-flex;
+  align-items: center;
   color: var(--text-tertiary);
+  flex: none;
+}
+
+.crumbEllipsis {
+  padding: 0 4px;
+  color: var(--text-tertiary);
+  flex: none;
+}
+
+.crumbRoot {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 5px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  flex: none;
+}
+
+.crumbRoot:hover {
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .crumb {
@@ -49,7 +62,6 @@
   gap: 8px;
 }
 
-.pathInput,
 .filterInput,
 .newInput {
   height: 32px;
@@ -62,9 +74,47 @@
   font-size: 13px;
 }
 
-.pathInput {
+/** 路径分段条：外观与输入框一致，内部是「此电脑 › 段 › 段 ›」。 */
+.pathBar {
   flex: 1.6;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: text;
+  scrollbar-width: thin;
+}
+
+.pathBar:hover {
+  border-color: var(--border-strong, var(--border));
+}
+
+.pathBar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pathTyping {
+  flex: 1;
+  min-width: 120px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  font-size: 13px;
+}
+
+.pathTyping::placeholder {
+  color: var(--text-tertiary);
 }
 
 .filterInput {
@@ -77,14 +127,12 @@
   min-width: 0;
 }
 
-.pathInput:focus,
 .filterInput:focus,
 .newInput:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.pathInput::placeholder,
 .filterInput::placeholder,
 .newInput::placeholder {
   color: var(--text-tertiary);
@@ -96,18 +144,11 @@
   gap: 8px;
 }
 
-.columns {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  min-height: 0;
-}
-
-.column {
+.browser {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  min-height: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;

@@ -28,6 +28,7 @@ const paths: Record<string, string> = {
   refresh: 'M21 12a9 9 0 1 1-3-6.7M21 3v6h-6',
   panel: 'M3 4h18v16H3zM15 4v16',
   chevronUp: 'M6 15l6-6 6 6',
+  monitor: 'M3 4h18v12H3zM8 20h8M12 16v4',
 };
 
 export type IconName = keyof typeof paths;

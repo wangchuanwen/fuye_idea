@@ -25,6 +25,7 @@ export function WorkPanel() {
     revealWorkspace,
     renameSession,
     removeSession,
+    notify,
   } = useApp();
 
   const [searchMode, setSearchMode] = useState(false);
@@ -40,14 +41,51 @@ export function WorkPanel() {
   const [sessionRenameTarget, setSessionRenameTarget] = useState<SessionSummary | null>(null);
   const [sessionDeleteTarget, setSessionDeleteTarget] = useState<SessionSummary | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [addingWorkspace, setAddingWorkspace] = useState(false);
+  const nativeSupport = useRef<boolean | null>(null);
 
   useEffect(() => {
     if (!searchMode) return;
     inputRef.current?.focus();
   }, [searchMode]);
 
-  /** 添加工作区：打开应用内目录浏览器，只登记选中目录的路径（不复制、不上传、不扫描）。 */
-  const handleAddWorkspace = () => setPickerOpen(true);
+  /**
+   * 添加工作区：优先直接打开宿主系统的原生「选择文件夹」对话框（最贴近 Windows 习惯）；
+   * 平台不支持或调用失败时回退到应用内目录浏览器。只登记路径，不复制、不上传。
+   */
+  const handleAddWorkspace = async () => {
+    if (addingWorkspace) return;
+    if (nativeSupport.current === null) {
+      try {
+        const info = await api.appInfo();
+        nativeSupport.current = Boolean(info.supportsNativePicker);
+      } catch {
+        nativeSupport.current = false;
+      }
+    }
+    if (!nativeSupport.current) {
+      setPickerOpen(true);
+      return;
+    }
+    setAddingWorkspace(true);
+    const slowTimer = window.setTimeout(
+      () => notify('系统对话框可能在其它窗口后面，请按 Alt+Tab 查看。', 'info'),
+      30000,
+    );
+    try {
+      const result = await api.pickWorkspaceFolderNative();
+      if (result.path) await handleDirectoryPicked(result.path);
+    } catch (err) {
+      notify(
+        err instanceof Error ? err.message : '无法打开系统对话框，已切换为应用内选择面板',
+        'error',
+      );
+      setPickerOpen(true);
+    } finally {
+      window.clearTimeout(slowTimer);
+      setAddingWorkspace(false);
+    }
+  };
 
   /** 目录浏览器确认后：登记路径并在新区块里开一个新会话，右侧文件区直接显示该目录内容。 */
   const handleDirectoryPicked = async (path: string) => {
@@ -126,8 +164,9 @@ export function WorkPanel() {
               </button>
               <button
                 className={styles.iconButton}
-                title="添加工作区"
+                title={addingWorkspace ? '正在等待系统对话框…' : '添加工作区'}
                 aria-label="添加工作区"
+                disabled={addingWorkspace}
                 onClick={() => void handleAddWorkspace()}
               >
                 <Icon name="folderPlus" size={16} />

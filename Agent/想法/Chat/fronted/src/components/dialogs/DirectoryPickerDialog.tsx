@@ -18,6 +18,9 @@ interface Crumb {
   path: string | null;
 }
 
+/** 路径分段条超过该段数时折叠中间部分，只保留首段与末尾 4 段。 */
+const MAX_BAR_SEGMENTS = 5;
+
 /** 把绝对路径拆成可点击的面包屑；Windows 盘符单独成一段。 */
 function toCrumbs(path: string): Crumb[] {
   const crumbs: Crumb[] = [{ label: '此电脑', path: null }];
@@ -40,11 +43,11 @@ function toCrumbs(path: string): Crumb[] {
 }
 
 /**
- * 应用内「选择工作区文件夹」目录浏览器（对齐 DSH 的 browse 交互）。
+ * 应用内「选择工作区文件夹」目录浏览器（原生对话框不可用时的备用面板）。
  *
- * 左栏是当前层级的子目录，选中后在右栏预览下一层；双击/单击预览项进入，
- * 面包屑与路径输入框可直接跳转。只列目录、不读文件内容，选中的绝对路径
- * 交回调用方登记为工作区。
+ * 列表只列当前层级的子目录：单击选中并在路径分段条里显示它的路径，
+ * 双击/回车进入，点「打开」把选中路径（或当前目录）交回调用方登记为工作区。
+ * 路径分段条可点击回退到任意上级，点空白处可切换为文本输入直接粘贴绝对路径。
  */
 export function DirectoryPickerDialog({
   open,
@@ -52,21 +55,20 @@ export function DirectoryPickerDialog({
   onConfirm,
 }: DirectoryPickerDialogProps) {
   const [listing, setListing] = useState<DirListing | null>(null);
-  const [preview, setPreview] = useState<DirListing | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [loading, setLoading] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState('');
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
   const [showHidden, setShowHidden] = useState(false);
-  const [pathInput, setPathInput] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [draftPath, setDraftPath] = useState('');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [createError, setCreateError] = useState('');
   const [nativeAvailable, setNativeAvailable] = useState(false);
   const [nativeBusy, setNativeBusy] = useState(false);
   const [nativeSlow, setNativeSlow] = useState(false);
+  const typingRef = useRef<HTMLInputElement | null>(null);
   const nativeProbed = useRef(false);
   const requestId = useRef(0);
 
@@ -80,9 +82,8 @@ export function DirectoryPickerDialog({
       if (id !== requestId.current) return;
       setListing(data);
       setSelectedIndex(-1);
-      setPreview(null);
       setFilter('');
-      setPathInput(data.path);
+      setTyping(false);
       setCreating(false);
       setCreateError('');
     } catch (err) {
@@ -99,6 +100,7 @@ export function DirectoryPickerDialog({
     setCreating(false);
     setNewName('');
     setCreateError('');
+    setTyping(false);
     void load(null);
   }, [open, load]);
 
@@ -119,42 +121,49 @@ export function DirectoryPickerDialog({
     );
   }, [listing, filter, showHidden]);
 
-  const previewEntries = useMemo(
-    () => (preview?.entries ?? []).filter((entry) => showHidden || !entry.hidden),
-    [preview, showHidden],
-  );
-
   const selected: DirEntry | null =
     selectedIndex >= 0 && selectedIndex < entries.length ? entries[selectedIndex] : null;
   const selectedPath = selected ? selected.path : '';
-  const selectedLocked = selected ? selected.locked : false;
+  const target = selectedPath || (listing ? listing.path : '');
+
+  /** 分段条展示选中文件夹的路径；未选中时展示当前层级。 */
+  const barPath = selectedPath || (listing ? listing.path : '');
+  const crumbs = toCrumbs(barPath);
+  const collapsed = crumbs.length > MAX_BAR_SEGMENTS;
+  const tailCrumbs = collapsed ? crumbs.slice(-4) : crumbs.slice(1);
+  const hiddenTitle = collapsed
+    ? crumbs
+        .slice(1, -4)
+        .map((crumb) => crumb.label)
+        .join(' / ')
+    : '';
 
   useEffect(() => {
-    if (!selectedPath || selectedLocked) {
-      setPreview(null);
-      setPreviewError(selectedLocked ? '无法访问该文件夹' : '');
+    if (typing) typingRef.current?.focus();
+  }, [typing]);
+
+  /** 进入文本输入态：预填当前路径，Windows 习惯在末尾留一个分隔符。 */
+  const beginTyping = () => {
+    if (loading) return;
+    const base = barPath;
+    setDraftPath(base && !/[\\/]$/.test(base) ? `${base}\\` : base);
+    setTyping(true);
+  };
+
+  /** 提交输入的路径；网络路径在本地拦截，不发请求。 */
+  const commitTyping = (raw: string) => {
+    const value = raw.trim();
+    setTyping(false);
+    if (!value) {
+      void load(null);
       return;
     }
-    let alive = true;
-    setPreviewLoading(true);
-    setPreviewError('');
-    api
-      .listDirectory(selectedPath)
-      .then((data) => {
-        if (alive) setPreview(data);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setPreview(null);
-        setPreviewError('无法访问该文件夹');
-      })
-      .finally(() => {
-        if (alive) setPreviewLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [selectedPath, selectedLocked]);
+    if (value.startsWith('\\\\') || value.startsWith('//')) {
+      setError('暂不支持网络路径（\\\\server\\share），请先映射为本地驱动器（如 Z:）后再添加。');
+      return;
+    }
+    void load(value);
+  };
 
   /** 进入子目录；被系统保护/无权限的目录只提示，不改变当前层级。 */
   const enter = useCallback(
@@ -172,15 +181,6 @@ export function DirectoryPickerDialog({
     if (!listing || !listing.path) return;
     void load(listing.parent);
   }, [listing, load]);
-
-  const handlePathSubmit = () => {
-    const raw = pathInput.trim();
-    if (raw.startsWith('\\\\') || raw.startsWith('//')) {
-      setError('暂不支持网络路径（\\\\server\\share），请先映射为本地驱动器（如 Z:）后再添加。');
-      return;
-    }
-    void load(raw ? raw : null);
-  };
 
   /**
    * 原生通道：调用宿主系统对话框。任何失败都只提示并留在当前面板，
@@ -209,8 +209,7 @@ export function DirectoryPickerDialog({
     }
   };
 
-  const parentForCreate = selectedPath || (listing ? listing.path : '');
-  const target = parentForCreate;
+  const parentForCreate = target;
 
   const submitCreate = async () => {
     if (!parentForCreate) {
@@ -255,8 +254,6 @@ export function DirectoryPickerDialog({
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
   }, [open, entries.length, selected, enter, goUp]);
-
-  const crumbs = toCrumbs(listing ? listing.path : '');
 
   const footer = (
     <>
@@ -313,29 +310,77 @@ export function DirectoryPickerDialog({
       footer={footer}
     >
       <div className={styles.picker}>
-        <div className={styles.crumbs}>
-          {crumbs.map((crumb, index) => (
-            <span key={`${crumb.path === null ? 'root' : crumb.path}-${index}`} className={styles.crumbItem}>
-              {index > 0 && <span className={styles.crumbSeparator}>/</span>}
-              <button className={styles.crumb} onClick={() => void load(crumb.path)}>
-                {crumb.label}
-              </button>
-            </span>
-          ))}
-        </div>
-
         <div className={styles.pathRow}>
-          <input
-            className={styles.pathInput}
-            value={pathInput}
-            placeholder="直接输入或粘贴绝对路径，回车跳转"
-            onChange={(event) => setPathInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              handlePathSubmit();
+          <div
+            className={styles.pathBar}
+            title={barPath || '此电脑'}
+            onClick={() => {
+              if (!typing) beginTyping();
             }}
-          />
+          >
+            {typing ? (
+              <input
+                ref={typingRef}
+                className={styles.pathTyping}
+                value={draftPath}
+                placeholder="粘贴绝对路径后回车跳转"
+                onChange={(event) => setDraftPath(event.target.value)}
+                onBlur={() => setTyping(false)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitTyping(draftPath);
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setTyping(false);
+                  }
+                }}
+              />
+            ) : (
+              <>
+                <button
+                  className={styles.crumbRoot}
+                  title="此电脑"
+                  aria-label="此电脑"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void load(null);
+                  }}
+                >
+                  <Icon name="monitor" size={15} />
+                </button>
+                {collapsed && (
+                  <>
+                    <span className={styles.crumbArrow}>
+                      <Icon name="chevronRight" size={12} />
+                    </span>
+                    <span className={styles.crumbEllipsis} title={hiddenTitle}>
+                      …
+                    </span>
+                  </>
+                )}
+                {tailCrumbs.map((crumb, index) => (
+                  <span key={`${crumb.path ?? 'root'}-${index}`} className={styles.crumbItem}>
+                    <span className={styles.crumbArrow}>
+                      <Icon name="chevronRight" size={12} />
+                    </span>
+                    <button
+                      className={styles.crumb}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void load(crumb.path);
+                      }}
+                    >
+                      {crumb.label}
+                    </button>
+                  </span>
+                ))}
+                <span className={styles.crumbArrow}>
+                  <Icon name="chevronRight" size={12} />
+                </span>
+              </>
+            )}
+          </div>
           <input
             className={styles.filterInput}
             value={filter}
@@ -389,56 +434,29 @@ export function DirectoryPickerDialog({
         {error && <p className={styles.error}>{error}</p>}
         {createError && <p className={styles.error}>{createError}</p>}
 
-        <div className={styles.columns}>
-          <div className={styles.column}>
-            <div className={styles.columnHeader}>{listing && listing.path ? listing.path : '此电脑'}</div>
-            <div className={styles.list}>
-              {loading && <p className={styles.empty}>加载中…</p>}
-              {!loading && entries.length === 0 && <p className={styles.empty}>没有子文件夹</p>}
-              {!loading &&
-                entries.map((entry, index) => (
-                  <button
-                    key={entry.path}
-                    className={`${styles.row} ${index === selectedIndex ? styles.rowActive : ''} ${
-                      entry.locked ? styles.rowLocked : ''
-                    }`}
-                    onClick={() => setSelectedIndex(index)}
-                    onDoubleClick={() => void enter(entry)}
-                  >
-                    <span className={styles.rowIcon}>
-                      <Icon name="folder" size={14} />
-                    </span>
-                    <span className={styles.rowName}>{entry.name}</span>
-                  </button>
-                ))}
-            </div>
+        <div className={styles.browser}>
+          <div className={styles.columnHeader}>
+            {listing && listing.path ? listing.path : '此电脑'}
           </div>
-
-          <div className={styles.column}>
-            <div className={styles.columnHeader}>
-              {selected ? selected.name : '选中文件夹后在此预览子项'}
-            </div>
-            <div className={styles.list}>
-              {previewLoading && <p className={styles.empty}>加载中…</p>}
-              {!previewLoading && !selected && <p className={styles.empty}>双击左侧文件夹进入</p>}
-              {!previewLoading && selected && previewError && (
-                <p className={styles.empty}>{previewError}</p>
-              )}
-              {!previewLoading && selected && !previewError && previewEntries.length === 0 && (
-                <p className={styles.empty}>没有子文件夹</p>
-              )}
-              {!previewLoading &&
-                selected &&
-                !previewError &&
-                previewEntries.map((entry) => (
-                  <button key={entry.path} className={styles.row} onClick={() => void enter(entry)}>
-                    <span className={styles.rowIcon}>
-                      <Icon name="folder" size={14} />
-                    </span>
-                    <span className={styles.rowName}>{entry.name}</span>
-                  </button>
-                ))}
-            </div>
+          <div className={styles.list}>
+            {loading && <p className={styles.empty}>加载中…</p>}
+            {!loading && entries.length === 0 && <p className={styles.empty}>没有子文件夹</p>}
+            {!loading &&
+              entries.map((entry, index) => (
+                <button
+                  key={entry.path}
+                  className={`${styles.row} ${index === selectedIndex ? styles.rowActive : ''} ${
+                    entry.locked ? styles.rowLocked : ''
+                  }`}
+                  onClick={() => setSelectedIndex(index)}
+                  onDoubleClick={() => void enter(entry)}
+                >
+                  <span className={styles.rowIcon}>
+                    <Icon name="folder" size={14} />
+                  </span>
+                  <span className={styles.rowName}>{entry.name}</span>
+                </button>
+              ))}
           </div>
         </div>
 
