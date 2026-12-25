@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS messages (
     round INTEGER NOT NULL,
     tokens INTEGER NOT NULL,
     trajectory TEXT NOT NULL DEFAULT '[]',
+    -- 单条助手消息的详细用量（JSON）：缓存命中/写入、耗时、TPS、模型与提供商
+    usage TEXT NOT NULL DEFAULT '{}',
     created_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (
@@ -131,6 +133,7 @@ def init_db() -> None:
         is_ungrouped=True,
     )
     _migrate_providers()
+    _migrate_messages()
     _seed_settings()
     _seed_provider()
     _seed_workspace_files()
@@ -143,6 +146,13 @@ def _migrate_providers() -> None:
         execute("ALTER TABLE providers ADD COLUMN model_configs TEXT NOT NULL DEFAULT '[]'")
     if "verified" not in columns:
         execute("ALTER TABLE providers ADD COLUMN verified INTEGER NOT NULL DEFAULT 0")
+
+
+def _migrate_messages() -> None:
+    """为旧数据库补齐 messages.usage 列（单条助手消息的详细 Token 用量）。"""
+    columns = {row["name"] for row in query("PRAGMA table_info(messages)")}
+    if "usage" not in columns:
+        execute("ALTER TABLE messages ADD COLUMN usage TEXT NOT NULL DEFAULT '{}'")
 
 
 def _move_path(src: Path, dst: Path) -> None:

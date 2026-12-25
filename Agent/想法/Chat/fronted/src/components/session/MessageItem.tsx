@@ -2,6 +2,18 @@ import { useState } from 'react';
 import type { ChatMessage } from '../../api/types';
 import { Icon } from '../common/Icon';
 import { Markdown } from '../common/Markdown';
+import {
+  HoverCard,
+  HoverCardDivider,
+  HoverCardHeader,
+  HoverCardRow,
+} from '../common/HoverCard';
+import {
+  formatDuration,
+  formatExactTokens,
+  formatPercent,
+  formatTokenCount,
+} from '../../utils/format';
 import styles from '../../styles/MessageItem.module.css';
 
 function formatTime(timestamp: number): string {
@@ -13,6 +25,7 @@ function formatTime(timestamp: number): string {
 export function MessageItem({ message }: { message: ChatMessage }) {
   const [trajectoryOpen, setTrajectoryOpen] = useState(false);
   const isUser = message.role === 'user';
+  const usage = message.usage;
 
   return (
     <div className={`${styles.message} ${isUser ? styles.user : styles.assistant}`}>
@@ -22,8 +35,17 @@ export function MessageItem({ message }: { message: ChatMessage }) {
       <div className={styles.body}>
         <div className={styles.metaRow}>
           <span className={styles.author}>{isUser ? '你' : 'Agent'}</span>
-          <span className={styles.time}>{formatTime(message.createdAt)}</span>
-          <span className={styles.tokens}>{message.tokens} Token</span>
+          {isUser ? (
+            <>
+              <span className={styles.time}>{formatTime(message.createdAt)}</span>
+              <span className={styles.tokens}>{message.tokens} Token</span>
+            </>
+          ) : (
+            usage &&
+            usage.durationMs > 0 && (
+              <span className={styles.doneText}>已完成，用时 {formatDuration(usage.durationMs)}</span>
+            )
+          )}
         </div>
 
         <div className={isUser ? styles.userBubble : styles.assistantBubble}>
@@ -57,6 +79,51 @@ export function MessageItem({ message }: { message: ChatMessage }) {
                 ))}
               </ol>
             )}
+          </div>
+        )}
+
+        {/* 助手消息底部：用量徽标（悬停展示本轮明细）+ 发送时间，对齐 DSH */}
+        {!isUser && usage && (
+          <div className={styles.footer}>
+            <HoverCard
+              align="left"
+              width={288}
+              trigger={
+                <span className={styles.usagePill}>
+                  <Icon name="database" size={12} />
+                  用量 {formatTokenCount(usage.totalTokens)} tok
+                </span>
+              }
+            >
+              <HoverCardHeader
+                icon={<Icon name="database" size={14} />}
+                title="本轮用量"
+                value={`${formatExactTokens(usage.totalTokens)} tok`}
+              />
+              <HoverCardDivider />
+              <HoverCardRow
+                label="提供方 / 模型"
+                value={`${usage.provider}/${usage.model}`}
+              />
+              <HoverCardRow label="缓存命中" value={formatPercent(usage.cacheHitRate)} />
+              <HoverCardRow
+                label="未缓存输入"
+                value={`${formatExactTokens(usage.uncachedInputTokens)} tok`}
+              />
+              <HoverCardRow
+                label="缓存读取"
+                value={`${formatExactTokens(usage.cachedTokens)} tok`}
+              />
+              <HoverCardRow
+                label="缓存写入"
+                value={`${formatExactTokens(usage.cacheWriteTokens)} tok`}
+              />
+              <HoverCardRow
+                label="输出"
+                value={`${formatExactTokens(usage.completionTokens)} tok`}
+              />
+            </HoverCard>
+            <span className={styles.time}>{formatTime(message.createdAt)}</span>
           </div>
         )}
       </div>

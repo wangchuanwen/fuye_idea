@@ -47,9 +47,15 @@
    - 「准备上下文 / 调用提供商 / 生成回复」为根据真实请求信息生成的步骤摘要；
    - 不包含模型真实思维链，也没有真实的工具调用框架。
 
-7. **Token 统计**
-   - 优先使用厂商响应中的 `usage`；
-   - 少数不返回 usage 的兼容接口会按字符估算。
+7. **Token 统计（对齐 DSH 的用量浮层）**
+   - 优先使用厂商响应中的 `usage`；少数不返回 usage 的兼容接口会按字符估算；
+   - 单条助手消息把用量明细存进 `messages.usage`（JSON）：输入总量、缓存命中、缓存写入、未缓存输入、输出、耗时、TPS、模型与提供商；历史消息没有该字段时前端隐藏用量徽标；
+   - 输入总量约定为「含缓存命中的完整输入」：Anthropic 会把 `input_tokens + cache_read + cache_creation` 相加后再落库；
+   - **缓存命中/写入是厂商返回的真实数值**（OpenAI `prompt_tokens_details.cached_tokens`、DeepSeek `prompt_cache_hit_tokens`、Anthropic `cache_read_input_tokens` / `cache_creation_input_tokens`、Gemini `cachedContentTokenCount`）；
+   - **首 token 平均（TTFT）当前恒为 0**：聊天走非流式请求，拿不到首 Token 时间，浮层显示「—」；改用流式后才能填真实值；
+   - **步数 = 成功的模型调用次数**（一条助手消息一步），本期没有工具调用，所以恒等于轮次；
+   - **上下文组成里的「工具定义」恒为 0**：本期没有工具定义注入，接入工具后从这里回填；
+   - 上下文「已用量」取最近一次请求的真实输入 Token（`promptTokens`），没有真实用量时才用字符估算；窗口大小读当前模型的 `context_window`，缺失用 `1M` 占位。
 
 8. **安全与鉴权**
    - API 密钥明文保存在本地 SQLite（`providers.api_key`），未加密；

@@ -133,11 +133,9 @@
 #### mainView-lef-user-view
 1. 图像+昵称
 2. 设置：模型设置，页面样式、功能保持与deepseek harness（DSH）一致
-
+---
 “添加工作区”只是把宿主机上的一个现有目录登记到 DSH 的本地工作区列表里，不会复制、打包或扫描整个文件夹，也不会在添加时读取里面的文件。
-
 具体流程（当前运行的是 0.3.0-rc.4）：
-
 本机 Web 版服务跑在 127.0.0.1，点击“添加工作区”优先直接弹出系统原生「选择文件夹」对话框；宿主不支持原生通道时回退到应用内目录浏览器（后端 `GET /api/fs/list` 列举目录层级）。
 你选中目录后，浏览器只把绝对路径交给宿主。
 宿主对路径做规范化（fs.realpath），并确认它确实是一个目录，然后写入一条工作区记录：ID、标题、路径、会话列表、时间戳和排序。源码见 [dsh-workspace/src/index.ts](C:\Users\27171\AppData\Local\npm-cache\_npx\248517fe40313f6a\node_modules\@deepseek-ai\dsh-workspace\src\index.ts)，整个创建调用链里没有读取文件内容或上传的步骤。
@@ -146,7 +144,7 @@
 1. DSH实现打开文件夹很清晰：C:\Users\27171\AppData\Local\npm-cache\_npx\248517fe40313f6a\node_modules\@deepseek-ai\dsh-workspace\src\index.ts
 2. 本项目中 添加工作区按钮点击后，浏览文件夹模糊不清，能否DeepSeek Harness一样清晰
 
-
+---
 标题：模型
 副标题：填入各提供商的 API 密钥即可使用其模型。
 当前使用的模型：显示当前使用的模型
@@ -185,12 +183,35 @@
 ![输入框里会有选择模型.png](输入框里会有选择模型.png)
 ![点击后选择模型弹框可以选择使用模型.png](点击后选择模型弹框可以选择使用模型.png)
 
-
 重要：要考虑到前后端联动
 
 保存成功，toast提示
-3. 
+---
 
+### 会话用量信息（对齐 DSH）
+#### 一轮对话展示的信息
+![一轮对话展示的信息.png](%E4%B8%80%E8%BD%AE%E5%AF%B9%E8%AF%9D%E5%B1%95%E7%A4%BA%E7%9A%84%E4%BF%A1%E6%81%AF.png)
+- 助手消息顶部展示「已完成，用时 x 秒」（模型调用实测耗时，拿不到时隐藏）
+- 助手消息底部：`用量 xxK tok` 徽标 + 发送时间；悬停徽标向上弹出「本轮用量」浮层
+  - 标题行：`本轮用量` + 右侧本轮总用量精确值（如 `116,256 tok`）
+  - 明细行：`提供方 / 模型`、`缓存命中`（百分比）、`未缓存输入`、`缓存读取`、`缓存写入`、`输出`
+- 数据来源：厂商响应的 usage（OpenAI/DeepSeek 的 `prompt_tokens_details.cached_tokens` 与 `prompt_cache_hit_tokens`、Anthropic 的 `cache_read_input_tokens` / `cache_creation_input_tokens`、Gemini 的 `cachedContentTokenCount`）；接口未返回时才按字符估算
+
+#### 输入框下面展示的会话信息
+![会话信息_轮次_会话总共用的Token_上下文窗口大小及使用情况.png](%E4%BC%9A%E8%AF%9D%E4%BF%A1%E6%81%AF_%E8%BD%AE%E6%AC%A1_%E4%BC%9A%E8%AF%9D%E6%80%BB%E5%85%B1%E7%94%A8%E7%9A%84Token_%E4%B8%8A%E4%B8%8B%E6%96%87%E7%AA%97%E5%8F%A3%E5%A4%A7%E5%B0%8F%E5%8F%8A%E4%BD%BF%E7%94%A8%E6%83%85%E5%86%B5.png)
+![会话总Token用量.png](%E4%BC%9A%E8%AF%9D%E6%80%BBToken%E7%94%A8%E9%87%8F.png)
+![上下文窗口信息.png](%E4%B8%8A%E4%B8%8B%E6%96%87%E7%AA%97%E5%8F%A3%E4%BF%A1%E6%81%AF.png)
+- 输入框下方居中排列三个胶囊，均为悬停显示明细浮层：
+  1. `N 轮 M 步 · 169 tok/s` → 「会话统计」浮层：轮/步、模型用时、首 token 平均（TTFT）、输出速度（TPS）
+  2. `31K tok · 缓存命中 86%` → 「Token 用量」浮层：总用量、缓存命中、未缓存输入、缓存读取、（有写入时）缓存写入、输出
+  3. 占用圆环 + `1%` → 「上下文已用」浮层：`~已用 / 窗口大小`、三段堆叠条与图例（系统提示词 / 工具定义 / 对话消息）
+- 轮次 = 消息里的轮次数；步 = 成功的模型调用次数（本期没有工具调用，一条助手消息算一步）
+- 上下文窗口取当前模型配置（如 `1M` / `128K`），读不到时用 `1M` 占位；已用量取最近一次请求的真实输入 Token，没有真实用量时按字符估算
+- 本期没有工具定义，`工具定义` 恒为 0；非流式请求测不到首 token 时间，TTFT 显示 `—`
+- 数字格式：紧凑值保留 3 位有效数字（`116K` / `15.5K` / `31K` / `1M`），明细值用英文千分位（`116,256`）
+
+
+---
 ### mainView-right-view
 - 由会话区、文件区构成，分别对应mainView-right-session-view、mainView-right-files-view
 #### mainView-right-session-view

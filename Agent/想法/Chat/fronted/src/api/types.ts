@@ -30,6 +30,57 @@ export interface TrajectoryStep {
   status: string;
 }
 
+/** 单条助手消息的用量明细（对齐 DSH 的「本轮用量」浮层）。 */
+export interface MessageUsage {
+  /** 输入总量（含缓存命中部分） */
+  promptTokens: number;
+  completionTokens: number;
+  /** 缓存读取（命中）的输入 Token */
+  cachedTokens: number;
+  /** 缓存写入 Token（Anthropic 的 cache_creation） */
+  cacheWriteTokens: number;
+  /** 未命中缓存的输入 Token = 输入总量 - 缓存命中 */
+  uncachedInputTokens: number;
+  totalTokens: number;
+  /** 0~1 的命中率 */
+  cacheHitRate: number;
+  /** 本次模型调用实测耗时（毫秒） */
+  durationMs: number;
+  /** 首 Token 时间（非流式请求为 0，前端显示「—」） */
+  ttftMs: number;
+  tps: number;
+  model: string;
+  provider: string;
+  providerKey: string;
+}
+
+/** 会话级统计（输入框下方第一个胶囊与浮层）。 */
+export interface SessionStats {
+  rounds: number;
+  /** 步数 = 成功的模型调用次数 */
+  steps: number;
+  promptTokens: number;
+  completionTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens: number;
+  totalTokens: number;
+  cacheHitRate: number;
+  durationMs: number;
+  tps: number;
+  ttftMs: number;
+}
+
+/** 上下文窗口占用与组成（输入框下方第三个圆环与浮层）。 */
+export interface ContextStats {
+  usedTokens: number;
+  windowTokens: number;
+  ratio: number;
+  systemTokens: number;
+  /** 本期没有工具定义，恒为 0 */
+  toolTokens: number;
+  messageTokens: number;
+}
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
@@ -38,6 +89,8 @@ export interface ChatMessage {
   round: number;
   tokens: number;
   trajectory: TrajectoryStep[];
+  /** 仅助手消息有；旧消息或估算场景为 null */
+  usage: MessageUsage | null;
   createdAt: number;
 }
 
@@ -52,6 +105,8 @@ export interface SessionDetail {
   updatedAt: number;
   rounds: number;
   totalTokens: number;
+  stats: SessionStats;
+  context: ContextStats;
   messages: ChatMessage[];
 }
 

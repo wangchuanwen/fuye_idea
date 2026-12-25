@@ -1,6 +1,7 @@
 """模型调用服务：按协议请求厂商接口，解析回复、Token 用量与模型元信息。"""
 
 import os
+import time
 from typing import Any
 
 import httpx
@@ -112,17 +113,19 @@ def _error_detail(response: httpx.Response) -> str:
     return text[:300] or f"HTTP {response.status_code}"
 
 
-def _post(url: str, headers: dict, payload: dict) -> dict:
-    """发送 JSON POST 请求并统一处理 HTTP 错误。"""
+def _post(url: str, headers: dict, payload: dict) -> tuple[dict, int]:
+    """发送 JSON POST 请求，返回（响应数据, 实测耗时毫秒）。"""
+    started = time.perf_counter()
     try:
         with httpx.Client(timeout=TIMEOUT) as client:
             response = client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as error:
         raise LLMError(f"请求模型服务失败：{error}") from error
+    duration_ms = int((time.perf_counter() - started) * 1000)
     if response.status_code >= 400:
         raise LLMError(f"模型服务返回错误（{response.status_code}）：{_error_detail(response)}")
     try:
-        return response.json()
+        return response.json(), duration_ms
     except ValueError as error:
         raise LLMError("模型服务返回了非 JSON 响应") from error
 
@@ -140,6 +143,54 @@ def _get(url: str, headers: dict, params: dict | None = None) -> dict:
         return response.json()
     except ValueError as error:
         raise LLMError("模型服务返回了非 JSON 响应") from error
+
+
+def _int_field(source: Any, *keys: str) -> int:
+    """按顺序取第一个合法的整数字段，缺失或类型不符返回 0。"""
+    if not isinstance(source, dict):
+        return 0
+    for key in keys:
+        value = source.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        return int(value)
+    return 0
+
+
+def _cached_input_tokens(usage: dict) -> int:
+    """读取 OpenAI 系响应里的缓存命中 Token。
+
+    兼容两种常见写法：`prompt_tokens_details.cached_tokens`
+    （OpenAI / 部分兼容实现）与 DeepSeek 的顶层 `prompt_cache_hit_tokens`。
+    """
+    details = usage.get("prompt_tokens_details") or usage.get("input_tokens_details") or {}
+    return _int_field(usage, "prompt_cache_hit_tokens") or _int_field(details, "cached_tokens")
+
+
+def _chat_result(
+    content: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    cached_tokens: int,
+    cache_write_tokens: int,
+    endpoint: str,
+    duration_ms: int,
+) -> dict[str, Any]:
+    """统一整理各协议的回复与用量。
+
+    `prompt_tokens` 约定为**输入总量**（含缓存命中部分），这样上层可以直接用
+    `prompt_tokens - cached_tokens` 得到未缓存输入，不必再按协议分支。
+    """
+    return {
+        "content": content,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "cached_tokens": cached_tokens,
+        "cache_write_tokens": cache_write_tokens,
+        "total_tokens": prompt_tokens + completion_tokens,
+        "endpoint": endpoint,
+        "duration_ms": duration_ms,
+    }
 
 
 def chat(
@@ -167,18 +218,21 @@ def chat(
                 "temperature": temperature,
                 "max_tokens": max_tokens,
             }
-            data = _post(endpoint, headers, payload)
+            data, duration_ms = _post(endpoint, headers, payload)
             try:
                 content = data["choices"][0]["message"]["content"] or ""
             except (KeyError, IndexError, TypeError) as error:
                 raise LLMError("模型服务响应格式异常，未找到回复内容") from error
             usage = data.get("usage") or {}
-            return {
-                "content": content,
-                "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-                "completion_tokens": int(usage.get("completion_tokens") or 0),
-                "endpoint": endpoint,
-            }
+            return _chat_result(
+                content=content,
+                prompt_tokens=_int_field(usage, "prompt_tokens", "input_tokens"),
+                completion_tokens=_int_field(usage, "completion_tokens", "output_tokens"),
+                cached_tokens=_cached_input_tokens(usage),
+                cache_write_tokens=0,
+                endpoint=endpoint,
+                duration_ms=duration_ms,
+            )
 
         endpoint = f"{base}/responses"
         payload = {
@@ -188,7 +242,7 @@ def chat(
             "temperature": temperature,
             "max_output_tokens": max_tokens,
         }
-        data = _post(endpoint, headers, payload)
+        data, duration_ms = _post(endpoint, headers, payload)
         content = data.get("output_text")
         if not content:
             parts: list[str] = []
@@ -202,12 +256,15 @@ def chat(
         if not content:
             raise LLMError("模型服务响应格式异常，未找到回复内容")
         usage = data.get("usage") or {}
-        return {
-            "content": content,
-            "prompt_tokens": int(usage.get("input_tokens") or 0),
-            "completion_tokens": int(usage.get("output_tokens") or 0),
-            "endpoint": endpoint,
-        }
+        return _chat_result(
+            content=content,
+            prompt_tokens=_int_field(usage, "input_tokens", "prompt_tokens"),
+            completion_tokens=_int_field(usage, "output_tokens", "completion_tokens"),
+            cached_tokens=_cached_input_tokens(usage),
+            cache_write_tokens=0,
+            endpoint=endpoint,
+            duration_ms=duration_ms,
+        )
 
     if protocol == "anthropic-messages":
         endpoint = f"{base}/messages"
@@ -228,7 +285,7 @@ def chat(
         }
         if system_prompt:
             payload["system"] = system_prompt
-        data = _post(endpoint, headers, payload)
+        data, duration_ms = _post(endpoint, headers, payload)
         try:
             segments = data.get("content") or []
             content = "".join(
@@ -239,12 +296,18 @@ def chat(
         if not content:
             raise LLMError("模型服务响应格式异常，未找到回复内容")
         usage = data.get("usage") or {}
-        return {
-            "content": content,
-            "prompt_tokens": int(usage.get("input_tokens") or 0),
-            "completion_tokens": int(usage.get("output_tokens") or 0),
-            "endpoint": endpoint,
-        }
+        # Anthropic 的 input_tokens **不含**缓存读写，需要相加才是完整输入量
+        cache_read = _int_field(usage, "cache_read_input_tokens")
+        cache_write = _int_field(usage, "cache_creation_input_tokens")
+        return _chat_result(
+            content=content,
+            prompt_tokens=_int_field(usage, "input_tokens") + cache_read + cache_write,
+            completion_tokens=_int_field(usage, "output_tokens"),
+            cached_tokens=cache_read,
+            cache_write_tokens=cache_write,
+            endpoint=endpoint,
+            duration_ms=duration_ms,
+        )
 
     if protocol == "gemini-generate":
         endpoint = f"{base}/models/{model}:generateContent"
@@ -264,7 +327,7 @@ def chat(
         }
         if system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
-        data = _post_with_params(endpoint, headers, payload, {"key": key})
+        data, duration_ms = _post_with_params(endpoint, headers, payload, {"key": key})
         try:
             candidates = data.get("candidates") or []
             parts = candidates[0]["content"]["parts"]
@@ -274,29 +337,34 @@ def chat(
         if not content:
             raise LLMError("模型服务响应格式异常，未找到回复内容")
         usage = data.get("usageMetadata") or {}
-        return {
-            "content": content,
-            "prompt_tokens": int(usage.get("promptTokenCount") or 0),
-            "completion_tokens": int(usage.get("candidatesTokenCount") or 0),
-            "endpoint": endpoint,
-        }
+        return _chat_result(
+            content=content,
+            prompt_tokens=_int_field(usage, "promptTokenCount"),
+            completion_tokens=_int_field(usage, "candidatesTokenCount"),
+            cached_tokens=_int_field(usage, "cachedContentTokenCount"),
+            cache_write_tokens=0,
+            endpoint=endpoint,
+            duration_ms=duration_ms,
+        )
 
     raise LLMError(f"暂不支持协议 {protocol} 的真实调用")
 
 
 def _post_with_params(
     url: str, headers: dict, payload: dict, params: dict[str, str]
-) -> dict:
-    """带查询参数的 POST 请求（Gemini 使用）。"""
+) -> tuple[dict, int]:
+    """带查询参数的 POST 请求（Gemini 使用），返回（响应数据, 实测耗时毫秒）。"""
+    started = time.perf_counter()
     try:
         with httpx.Client(timeout=TIMEOUT) as client:
             response = client.post(url, headers=headers, json=payload, params=params)
     except httpx.HTTPError as error:
         raise LLMError(f"请求模型服务失败：{error}") from error
+    duration_ms = int((time.perf_counter() - started) * 1000)
     if response.status_code >= 400:
         raise LLMError(f"模型服务返回错误（{response.status_code}）：{_error_detail(response)}")
     try:
-        return response.json()
+        return response.json(), duration_ms
     except ValueError as error:
         raise LLMError("模型服务返回了非 JSON 响应") from error
 
@@ -314,6 +382,28 @@ def _format_tokens(value: Any) -> str | None:
     if number >= 1000:
         return f"{round(number / 1000)}K"
     return str(number)
+
+
+def parse_token_label(label: str) -> int:
+    """把 "1M" / "128K" / "1,000,000" 这类标签解析成 Token 数；无法解析返回 0。"""
+    text = (label or "").strip().upper().replace(",", "").replace(" ", "")
+    if not text:
+        return 0
+    multiplier = 1
+    if text.endswith("K"):
+        multiplier = 1_000
+        text = text[:-1]
+    elif text.endswith("M"):
+        multiplier = 1_000_000
+        text = text[:-1]
+    elif text.endswith("B"):
+        multiplier = 1_000_000_000
+        text = text[:-1]
+    try:
+        number = float(text)
+    except ValueError:
+        return 0
+    return int(number * multiplier) if number > 0 else 0
 
 
 def _model_meta(item: dict) -> dict:

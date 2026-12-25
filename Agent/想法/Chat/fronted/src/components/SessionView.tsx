@@ -100,7 +100,13 @@ export function SessionView({
         )}
       </div>
 
-      <Composer disabled={sending} onSend={sendMessage} onOpenSettings={onOpenSettings} />
+      <Composer
+        disabled={sending}
+        onSend={sendMessage}
+        onOpenSettings={onOpenSettings}
+        stats={session.stats}
+        context={session.context}
+      />
     </section>
   );
 }

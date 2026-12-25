@@ -40,6 +40,10 @@
   --analysis: #8a6420;
   --analysis-soft: rgba(138, 100, 32, 0.16);
   --danger-soft: rgba(229, 72, 77, 0.12);
+  /* 上下文组成三段（系统提示词 / 工具定义 / 对话消息）的图表色 */
+  --chart-system: #9a9aa5;
+  --chart-tool: #7d5cff;
+  --chart-message: #4d6bfe;
 }
 
 :root[data-theme='dark'] {
@@ -69,6 +73,10 @@
   --analysis: #d9b26a;
   --analysis-soft: rgba(217, 178, 106, 0.16);
   --danger-soft: rgba(229, 72, 77, 0.18);
+  /* 深色下图表色整体提亮，保证在黑底上可读 */
+  --chart-system: #8e8e99;
+  --chart-tool: #a58bff;
+  --chart-message: #8ba3ff;
 }
 
 * {
