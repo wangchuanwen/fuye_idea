@@ -54,11 +54,21 @@
   color: var(--text-tertiary);
 }
 
+/* 状态行：统计栏居左，快捷键提示居右，同一行 */
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
 .hint {
-  margin-top: 6px;
-  text-align: right;
+  margin-left: auto;
+  flex: none;
   font-size: 11px;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 .controls {

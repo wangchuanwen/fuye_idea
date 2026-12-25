@@ -31,6 +31,11 @@ const paths: Record<string, string> = {
   monitor: 'M3 4h18v12H3zM8 20h8M12 16v4',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2',
   database: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  thumbUp:
+    'M7 11v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zM7 11l4.2-7.4A1 1 0 0 1 12 3c1.2 0 2 .9 2 2.1V9h4.6a2 2 0 0 1 2 2.4l-1.2 6.6A2 2 0 0 1 17.4 21H7',
+  thumbDown:
+    'M17 13V3h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3zM17 13l-4.2 7.4A1 1 0 0 1 12 21c-1.2 0-2-.9-2-2.1V15H5.4a2 2 0 0 1-2-2.4l1.2-6.6A2 2 0 0 1 6.6 3H17',
 };
 
 export type IconName = keyof typeof paths;

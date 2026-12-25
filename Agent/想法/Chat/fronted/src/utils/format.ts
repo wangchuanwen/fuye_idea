@@ -56,3 +56,23 @@ export function formatPercent(ratio: number): string {
   const percent = Math.min(100, Math.max(0, (ratio || 0) * 100));
   return `${trimDecimal(percent.toFixed(1))}%`;
 }
+
+/**
+ * 消息时间：当天只显示「14:05」，同年显示「12月3日 14:05」，
+ * 往年显示「2026年12月3日 14:05」（与 DSH 的会话时间展示一致）。
+ */
+export function formatMessageTime(timestampSeconds: number): string {
+  const date = new Date(timestampSeconds * 1000);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (sameDay) return clock;
+  const day = `${date.getMonth() + 1}月${date.getDate()}日`;
+  if (date.getFullYear() === now.getFullYear()) return `${day} ${clock}`;
+  return `${date.getFullYear()}年${day} ${clock}`;
+}

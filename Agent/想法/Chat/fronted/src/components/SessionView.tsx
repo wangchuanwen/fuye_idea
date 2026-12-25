@@ -106,6 +106,7 @@ export function SessionView({
         onOpenSettings={onOpenSettings}
         stats={session.stats}
         context={session.context}
+        showStats={session.messages.length > 0}
       />
     </section>
   );

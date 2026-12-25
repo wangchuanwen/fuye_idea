@@ -13,6 +13,8 @@ interface ComposerProps {
   stats: SessionStats;
   /** 上下文窗口占用（输入框下方统计栏） */
   context: ContextStats;
+  /** 是否展示统计栏（新会话还没有消息时不展示） */
+  showStats: boolean;
 }
 
 /** 输入框中的可选模型条目（按提供商分组展示）。 */
@@ -27,7 +29,14 @@ interface ModelEntry {
  * 消息输入框组件：右下角提供模型选择器与发送按钮。
  * 模型选择器会与设置页的提供商/模型列表联动，并在模型缺失时阻止发送。
  */
-export function Composer({ disabled, onSend, onOpenSettings, stats, context }: ComposerProps) {
+export function Composer({
+  disabled,
+  onSend,
+  onOpenSettings,
+  stats,
+  context,
+  showStats,
+}: ComposerProps) {
   const { providers, settings, refreshProviders, setCurrentModel, notify } = useApp();
   const [value, setValue] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -219,9 +228,11 @@ export function Composer({ disabled, onSend, onOpenSettings, stats, context }: C
           </button>
         </div>
       </div>
-      <div className={styles.hint}>Enter 发送，Shift + Enter 换行</div>
-      {/* 会话统计栏：轮次/步数、Token 用量与缓存命中、上下文窗口占用 */}
-      <SessionStatsBar stats={stats} context={context} />
+      {/* 状态行：左侧会话统计（有消息才展示），右侧发送快捷键提示 */}
+      <div className={styles.statusRow}>
+        {showStats && <SessionStatsBar stats={stats} context={context} />}
+        <div className={styles.hint}>Enter 发送，Shift + Enter 换行</div>
+      </div>
     </div>
   );
 }
